@@ -8,3 +8,21 @@ html.deck,html.deck body{height:100%;overflow:hidden;overscroll-behavior:none;sc
 .deck .next{position:static;transform:none;align-self:center;flex-shrink:0;margin:18px auto 0}
 .deck .screen.is-changing{pointer-events:none}
 @media(max-height:740px){.deck .next{margin-top:10px}}
+
+/* Image preview: full viewport, independent of the page deck. */
+.preview-link{display:block;position:relative;text-decoration:none;color:inherit;cursor:zoom-in}
+.zoom-hint{position:absolute;right:13px;bottom:13px;display:flex;align-items:center;gap:5px;background:#ffffffed;color:#173441;padding:5px 8px;border-radius:7px;font-size:11px;font-weight:750;box-shadow:0 2px 10px #0003}
+.zoom-hint svg{width:15px;height:15px}
+#image-viewer:not([open]){display:none}
+#image-viewer{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:#14232d;color:#eef7f8;overflow:hidden}
+#image-viewer::backdrop{background:#14232d}
+.viewer-shell{height:100%;display:flex;flex-direction:column;overflow:hidden}
+.viewer-header{padding:max(12px,env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
+.viewer-header strong,.viewer-header small{display:block}
+.viewer-header strong{font-size:15px}.viewer-header small{font-size:11px;color:#b5c7ce;margin-top:2px}
+.viewer-header button,.viewer-tools button{border:1px solid #ffffff30;background:#ffffff0c;color:#eef7f8;border-radius:10px;min-width:44px;height:44px;font:inherit;font-size:22px;cursor:pointer}
+#viewer-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center}
+#viewer-image{display:block;flex:none;max-width:none;max-height:none;object-fit:contain;transform-origin:center;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.viewer-tools{padding:12px 16px max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;flex-shrink:0}
+#zoom-reset{min-width:82px;font-size:14px;font-variant-numeric:tabular-nums}
+.viewer-tools button:disabled{opacity:.35;cursor:default}
