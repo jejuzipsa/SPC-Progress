@@ -48,7 +48,13 @@ addEventListener("touchstart",e=>{
  if(e.touches.length!==1||busy){touch=null;return}
  const p=e.touches[0];touch={x:p.clientX,y:p.clientY,section:current,top:sections[current].scrollTop,atBottom:!canScroll(1),atTop:!canScroll(-1)};
 },{passive:true});
-addEventListener("touchmove",e=>{if(e.touches.length!==1)touch=null},{passive:true});
+addEventListener("touchmove",e=>{
+ if(e.touches.length!==1){touch=null;return}
+ if(!touch||busy||!e.cancelable)return;
+ const p=e.touches[0],dy=touch.y-p.clientY,dx=touch.x-p.clientX;
+ // Keep the swipe under page control at a boundary; allow native scrolling and pinch zoom elsewhere.
+ if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)&&(dy>0?touch.atBottom:touch.atTop))e.preventDefault();
+},{passive:false});
 addEventListener("touchcancel",()=>{touch=null},{passive:true});
 addEventListener("touchend",e=>{
  const t=touch;touch=null;if(!t||busy||t.section!==current||e.touches.length||e.changedTouches.length!==1)return;
