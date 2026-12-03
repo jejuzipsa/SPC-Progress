@@ -1,12 +1,77 @@
 "use strict";
 const links=[...document.querySelectorAll(".dots a")];
 const sections=[...document.querySelectorAll(".screen")];
+const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+let current=0,busy=false,touch=null,wheelSum=0,wheelTimer=0,wheelLatched=false;
+const findIndex=hash=>sections.findIndex(s=>"#"+s.id===hash);
 function active(){
- const mid=innerHeight/2;
- const best=sections.reduce((a,b)=>Math.abs(b.getBoundingClientRect().top+b.getBoundingClientRect().height/2-mid)<Math.abs(a.getBoundingClientRect().top+a.getBoundingClientRect().height/2-mid)?b:a);
- links.forEach(a=>a.getAttribute("href")==="#"+best.id?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
+ links.forEach(a=>a.getAttribute("href")==="#"+sections[current].id?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
 }
-let pending=false;addEventListener("scroll",()=>{if(!pending){pending=true;requestAnimationFrame(()=>{active();pending=false})}},{passive:true});addEventListener("resize",active);active();
+function show(index){
+ sections.forEach((s,i)=>{s.hidden=i!==index;s.inert=i!==index;if(i!==index)s.setAttribute("aria-hidden","true");else s.removeAttribute("aria-hidden")});
+ current=index;sections[index].scrollTop=0;active();
+}
+async function fade(el,from,to,duration){
+ if(reduce.matches||typeof el.animate!=="function")return;
+ const animation=el.animate([{opacity:from},{opacity:to}],{duration,easing:"ease-in-out",fill:"forwards"});
+ try{await animation.finished}catch(e){}finally{animation.cancel()}
+}
+async function go(index,focus=false){
+ if(busy||index===current||index<0||index>=sections.length)return;
+ busy=true;const previous=sections[current];previous.classList.add("is-changing");
+ try{
+  await fade(previous,1,0,240);
+  show(index);
+  const next=sections[current];next.classList.add("is-changing");
+  await fade(next,0,1,340);
+  next.classList.remove("is-changing");
+  if(focus){const heading=next.querySelector("h1,h2");if(heading){heading.setAttribute("tabindex","-1");heading.focus({preventScroll:true})}}
+ }finally{previous.classList.remove("is-changing");sections[current].classList.remove("is-changing");busy=false}
+}
+function canScroll(direction){
+ const s=sections[current];return direction>0?s.scrollTop+s.clientHeight<s.scrollHeight-3:s.scrollTop>3;
+}
+function step(direction,focus=false){if(!canScroll(direction))void go(current+direction,focus)}
+// A wheel gesture (including trackpad momentum) is consumed only once, until idle.
+addEventListener("wheel",e=>{
+ if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;
+ clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>{wheelLatched=false;wheelSum=0},220);
+ if(busy||wheelLatched){e.preventDefault();wheelLatched=true;return}
+ const dir=Math.sign(e.deltaY);
+ if(canScroll(dir)){wheelSum=0;return}
+ e.preventDefault();
+ const amount=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
+ wheelSum=Math.sign(wheelSum)===dir?wheelSum+amount:amount;
+ if(Math.abs(wheelSum)>=38){wheelLatched=true;wheelSum=0;step(dir)}
+},{passive:false});
+addEventListener("touchstart",e=>{
+ if(e.touches.length!==1||busy){touch=null;return}
+ const p=e.touches[0];touch={x:p.clientX,y:p.clientY,section:current,top:sections[current].scrollTop,atBottom:!canScroll(1),atTop:!canScroll(-1)};
+},{passive:true});
+addEventListener("touchmove",e=>{if(e.touches.length!==1)touch=null},{passive:true});
+addEventListener("touchcancel",()=>{touch=null},{passive:true});
+addEventListener("touchend",e=>{
+ const t=touch;touch=null;if(!t||busy||t.section!==current||e.touches.length||e.changedTouches.length!==1)return;
+ const p=e.changedTouches[0],dy=t.y-p.clientY,dx=t.x-p.clientX;
+ if(Math.abs(dy)<48||Math.abs(dy)<Math.abs(dx)*1.25)return;
+ const dir=Math.sign(dy);
+ // If the panel itself was scrollable, finish reading it before a new swipe can change pages.
+ if((dir>0?t.atBottom:t.atTop)&&Math.abs(sections[current].scrollTop-t.top)<5)step(dir);
+},{passive:true});
+document.addEventListener("click",e=>{
+ const a=e.target.closest("a[href^='#']");if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ const index=findIndex(a.getAttribute("href"));if(index<0)return;e.preventDefault();void go(index,e.detail===0);
+});
+addEventListener("keydown",e=>{
+ if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.repeat||e.target.closest?.("input,textarea,select,[contenteditable]"))return;
+ const dir=({ArrowDown:1,PageDown:1,ArrowUp:-1,PageUp:-1})[e.key];
+ if(e.key==="Home"||e.key==="End"){e.preventDefault();void go(e.key==="Home"?0:sections.length-1,true)}
+ else if(dir&&!canScroll(dir)){e.preventDefault();step(dir,true)}
+});
+addEventListener("hashchange",()=>{const index=findIndex(location.hash);if(index>=0)void go(index)});
+const initial=findIndex(location.hash);
+show(initial<0?0:initial);
+document.documentElement.classList.add("deck");
 async function render(){
 try{const res=await fetch("progress.json",{cache:"no-cache"});if(!res.ok)throw Error("HTTP "+res.status);const d=await res.json();if(!d.current||!Array.isArray(d.current.items))throw Error("Invalid progress");
 document.querySelector("#updated").textContent=d.updated.replaceAll("-",".");document.querySelector("#current-title").textContent=d.current.title;document.querySelector("#summary").textContent=d.current.summary;document.querySelector("#version").textContent=d.version+" · 개발자 미리보기";
